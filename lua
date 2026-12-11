@@ -1,8 +1,8 @@
 
 --================================================
 -- NEMO HUB | ANIME PIXEL LEGENDS
--- VIDEO-INSPIRED GEMS EDITION
--- Local-only gem preview simulator
+-- LEVEL 25 CHECKER EDITION
+-- Local-only level checker
 --================================================
 
 local Players = game:GetService("Players")
@@ -23,7 +23,8 @@ local C = {
     cyan = Color3.fromRGB(65, 204, 255),
     white = Color3.fromRGB(245, 240, 255),
     muted = Color3.fromRGB(160, 150, 195),
-    green = Color3.fromRGB(57, 207, 116)
+    green = Color3.fromRGB(57, 207, 116),
+    red = Color3.fromRGB(255, 90, 90)
 }
 
 local function make(class, props, parent)
@@ -112,14 +113,14 @@ local barBack = make("Frame", {
     BackgroundColor3 = C.panel,
     BorderSizePixel = 0
 }, loading)
-corner(barBack, 10)
+corner(barBack,10)
 
 local bar = make("Frame", {
     Size = UDim2.new(0,0,1,0),
     BackgroundColor3 = C.cyan,
     BorderSizePixel = 0
 }, barBack)
-corner(bar, 10)
+corner(bar,10)
 
 local percent = make("TextLabel", {
     Size = UDim2.new(1,0,0,25),
@@ -140,7 +141,7 @@ for i = 1,100 do
     if i < 30 then
         loadStatus.Text = "Loading interface..."
     elseif i < 65 then
-        loadStatus.Text = "Preparing gem panel..."
+        loadStatus.Text = "Preparing level checker..."
     elseif i < 90 then
         loadStatus.Text = "Setting up NEMO..."
     else
@@ -164,7 +165,7 @@ local main = make("Frame", {
     BorderSizePixel = 0,
     ClipsDescendants = true
 }, gui)
-corner(main, 13)
+corner(main,13)
 
 make("UIStroke", {
     Color = C.purple,
@@ -183,11 +184,13 @@ local function resize()
 end
 
 resize()
+
 if camera then
     camera:GetPropertyChangedSignal("ViewportSize"):Connect(resize)
 end
 
 -- HEADER
+
 local header = make("Frame", {
     Size = UDim2.new(1,0,0,42),
     BackgroundColor3 = C.sidebar,
@@ -221,6 +224,7 @@ close.MouseButton1Click:Connect(function()
 end)
 
 -- TOUCH DRAG
+
 local dragging = false
 local dragStart
 local startPosition
@@ -256,7 +260,10 @@ UIS.InputEnded:Connect(function(input)
     end
 end)
 
+--================================================
 -- BODY
+--================================================
+
 local body = make("Frame", {
     Position = UDim2.new(0,0,0,42),
     Size = UDim2.new(1,0,1,-42),
@@ -285,11 +292,13 @@ local pageButtons = {}
 
 local function clear()
     for _,v in ipairs(content:GetChildren()) do
-        if v:IsA("GuiObject") then v:Destroy() end
+        if v:IsA("GuiObject") then
+            v:Destroy()
+        end
     end
 end
 
-local function text(parent, value, pos, size, color, font, align)
+local function text(parent,value,pos,size,color,font,align)
     return make("TextLabel", {
         Position = pos,
         Size = size,
@@ -301,10 +310,10 @@ local function text(parent, value, pos, size, color, font, align)
         TextXAlignment = align or Enum.TextXAlignment.Left,
         TextYAlignment = Enum.TextYAlignment.Center,
         TextWrapped = true
-    }, parent)
+    },parent)
 end
 
-local function pageButton(name, callback)
+local function pageButton(name,callback)
     local b = make("TextButton", {
         Size = UDim2.new(1,-12,0,36),
         BackgroundColor3 = C.sidebar,
@@ -313,7 +322,8 @@ local function pageButton(name, callback)
         TextSize = 10,
         Font = Enum.Font.GothamBold,
         AutoButtonColor = false
-    }, sidebar)
+    },sidebar)
+
     corner(b,7)
     pageButtons[name] = b
 
@@ -321,132 +331,107 @@ local function pageButton(name, callback)
         for _,other in pairs(pageButtons) do
             tween(other,{BackgroundColor3=C.sidebar})
         end
+
         tween(b,{BackgroundColor3=C.purple})
         callback()
     end)
 end
 
-local previewGems = 0
-
 --================================================
--- GEMS PAGE
+-- LEVEL DETECTION
 --================================================
 
-local function gemsPage()
+local function getPlayerLevel()
+    local leaderstats = player:FindFirstChild("leaderstats")
+
+    if leaderstats then
+        for _,name in ipairs({
+            "Level","Lvl","level","PlayerLevel"
+        }) do
+            local value = leaderstats:FindFirstChild(name)
+
+            if value and (
+                value:IsA("IntValue")
+                or value:IsA("NumberValue")
+            ) then
+                return value.Value
+            end
+        end
+    end
+
+    for _,name in ipairs({
+        "Level","Lvl","level","PlayerLevel"
+    }) do
+        local value = player:GetAttribute(name)
+
+        if typeof(value) == "number" then
+            return value
+        end
+    end
+
+    return nil
+end
+
+--================================================
+-- LEVEL CHECK PAGE
+--================================================
+
+local function levelPage()
     clear()
 
-    text(content,"GEMS DUPER",
-        UDim2.new(0,15,0,10),
-        UDim2.new(1,-25,0,30),
+    text(content,"LEVEL 25 CHECKER",
+        UDim2.new(0,15,0,12),
+        UDim2.new(1,-30,0,30),
         C.cyan,Enum.Font.GothamBlack)
 
-    text(content,"LOCAL GEM PREVIEW",
-        UDim2.new(0,15,0,39),
-        UDim2.new(1,-25,0,18),
-        C.muted,Enum.Font.GothamBold)
-
-    local amount = make("TextBox", {
-        Position = UDim2.new(0,15,0,64),
-        Size = UDim2.new(1,-30,0,38),
-        BackgroundColor3 = C.sidebar,
-        Text = "",
-        PlaceholderText = "Enter gem amount...",
-        PlaceholderColor3 = C.muted,
-        TextColor3 = C.white,
-        TextSize = 12,
-        Font = Enum.Font.Gotham,
-        ClearTextOnFocus = false
-    }, content)
-    corner(amount,8)
-
-    local dupe = make("TextButton", {
-        Position = UDim2.new(0,15,0,110),
-        Size = UDim2.new(1,-30,0,39),
-        BackgroundColor3 = C.cyan,
-        Text = "DUPE GEMS",
-        TextColor3 = C.bg,
-        TextSize = 13,
-        Font = Enum.Font.GothamBlack,
-        AutoButtonColor = false
-    }, content)
-    corner(dupe,8)
-
-    local quick = make("Frame", {
-        Position = UDim2.new(0,15,0,158),
-        Size = UDim2.new(1,-30,0,30),
-        BackgroundTransparency = 1
-    }, content)
-
-    local quickLayout = make("UIListLayout", {
-        FillDirection = Enum.FillDirection.Horizontal,
-        Padding = UDim.new(0,4),
-        SortOrder = Enum.SortOrder.LayoutOrder
-    }, quick)
-
-    local balance = text(content,
-        "💎  PREVIEW BALANCE: " .. numberText(previewGems),
-        UDim2.new(0,15,0,200),
-        UDim2.new(1,-30,0,25),
+    text(content,"Required level: 25",
+        UDim2.new(0,15,0,48),
+        UDim2.new(1,-30,0,22),
         C.white,Enum.Font.GothamBold)
 
-    local reset = make("TextButton", {
-        Position = UDim2.new(0,15,0,232),
-        Size = UDim2.new(1,-30,0,29),
-        BackgroundColor3 = C.sidebar,
-        Text = "RESET COUNTER",
-        TextColor3 = C.muted,
-        TextSize = 10,
-        Font = Enum.Font.GothamBold
-    }, content)
-    corner(reset,7)
+    local result = text(content,"Checking level...",
+        UDim2.new(0,15,0,88),
+        UDim2.new(1,-30,0,35),
+        C.muted,Enum.Font.GothamBlack)
 
-    local function update(amountToAdd)
-        previewGems = previewGems + amountToAdd
-        balance.Text = "💎  PREVIEW BALANCE: " .. numberText(previewGems)
-    end
+    local levelLabel = text(content,"Your level: Unknown",
+        UDim2.new(0,15,0,128),
+        UDim2.new(1,-30,0,25),
+        C.white,Enum.Font.Gotham)
 
-    dupe.MouseButton1Click:Connect(function()
-        local n = tonumber(amount.Text)
-        if n and n > 0 and n <= 1000000000 then
-            update(math.floor(n))
-            amount.Text = ""
-            dupe.Text = "PREVIEW UPDATED!"
-            task.delay(0.8,function()
-                if dupe.Parent then dupe.Text = "DUPE GEMS" end
-            end)
+    local refresh = make("TextButton", {
+        Position = UDim2.new(0,15,0,175),
+        Size = UDim2.new(1,-30,0,40),
+        BackgroundColor3 = C.cyan,
+        Text = "REFRESH LEVEL",
+        TextColor3 = C.bg,
+        TextSize = 12,
+        Font = Enum.Font.GothamBlack
+    },content)
+    corner(refresh,8)
+
+    local function checkLevel()
+        local level = getPlayerLevel()
+
+        if level == nil then
+            result.Text = "UNKNOWN - LEVEL NOT FOUND"
+            result.TextColor3 = C.muted
+            levelLabel.Text = "Your level: Unknown"
+
+        elseif level >= 25 then
+            result.Text = "PASS - REQUIREMENT MET"
+            result.TextColor3 = C.green
+            levelLabel.Text = "Your level: " .. tostring(level)
+
         else
-            dupe.Text = "ENTER A VALID AMOUNT"
-            task.delay(1,function()
-                if dupe.Parent then dupe.Text = "DUPE GEMS" end
-            end)
+            result.Text = "FAIL - LEVEL 25 REQUIRED"
+            result.TextColor3 = C.red
+            levelLabel.Text = "Your level: " .. tostring(level)
         end
-    end)
-
-    for _,n in ipairs({1000,10000,100000,1000000}) do
-        local b = make("TextButton", {
-            Size = UDim2.new(0.25,-4,1,0),
-            BackgroundColor3 = C.sidebar,
-            Text = numberText(n),
-            TextColor3 = C.white,
-            TextSize = 9,
-            Font = Enum.Font.GothamBold
-        }, quick)
-        corner(b,6)
-
-        b.MouseButton1Click:Connect(function()
-            amount.Text = tostring(n)
-        end)
     end
 
-    reset.MouseButton1Click:Connect(function()
-        previewGems = 0
-        balance.Text = "💎  PREVIEW BALANCE: 0"
-    end)
-
-    text(content,"Preview only — does not change real game gems.",
-        UDim2.new(0,15,0,265),
-        UDim2.new(1,-30,0,18),
-        C.muted,Enum.Font.Gotham)
+    refresh.MouseButton1Click:Connect(checkLevel)
+    checkLevel()
 end
 
 --================================================
@@ -466,7 +451,7 @@ local function homePage()
         UDim2.new(1,-30,0,25),
         C.white,Enum.Font.GothamBold)
 
-    text(content,"Classic Gems Edition",
+    text(content,"Level 25 Checker Edition",
         UDim2.new(0,15,0,85),
         UDim2.new(1,-30,0,25),
         C.muted)
@@ -475,21 +460,29 @@ local function homePage()
         Position = UDim2.new(0,15,0,125),
         Size = UDim2.new(1,-30,0,42),
         BackgroundColor3 = C.cyan,
-        Text = "OPEN GEMS PANEL",
+        Text = "OPEN LEVEL CHECKER",
         TextColor3 = C.bg,
         TextSize = 12,
         Font = Enum.Font.GothamBlack
-    }, content)
+    },content)
     corner(open,8)
 
     open.MouseButton1Click:Connect(function()
         for _,b in pairs(pageButtons) do
             tween(b,{BackgroundColor3=C.sidebar})
         end
-        tween(pageButtons["GEMS DUPER"],{BackgroundColor3=C.purple})
-        gemsPage()
+
+        tween(pageButtons["LEVEL CHECK"],{
+            BackgroundColor3=C.purple
+        })
+
+        levelPage()
     end)
 end
+
+--================================================
+-- SETTINGS PAGE
+--================================================
 
 local function settingsPage()
     clear()
@@ -499,27 +492,32 @@ local function settingsPage()
         UDim2.new(1,-30,0,30),
         C.cyan,Enum.Font.GothamBlack)
 
-    local reset = make("TextButton", {
-        Position = UDim2.new(0,15,0,60),
-        Size = UDim2.new(1,-30,0,38),
-        BackgroundColor3 = C.sidebar,
-        Text = "RESET GEM PREVIEW",
-        TextColor3 = C.white,
-        TextSize = 11,
-        Font = Enum.Font.GothamBold
-    }, content)
-    corner(reset,8)
+    text(content,"NEMO HUB",
+        UDim2.new(0,15,0,55),
+        UDim2.new(1,-30,0,25),
+        C.white,Enum.Font.GothamBold)
 
-    reset.MouseButton1Click:Connect(function()
-        previewGems = 0
-        gemsPage()
-    end)
+    text(content,"Level requirement: 25",
+        UDim2.new(0,15,0,85),
+        UDim2.new(1,-30,0,25),
+        C.muted)
+
+    text(content,"This checker displays your local level status only.",
+        UDim2.new(0,15,0,120),
+        UDim2.new(1,-30,0,45),
+        C.muted,Enum.Font.Gotham)
 end
 
+--================================================
+-- NAVIGATION
+--================================================
+
 pageButton("HOME",homePage)
-pageButton("GEMS DUPER",gemsPage)
+pageButton("LEVEL CHECK",levelPage)
 pageButton("SETTINGS",settingsPage)
 
 homePage()
 
-print("NEMO HUB - VIDEO INSPIRED GEMS EDITION LOADED")
+--================================================
+-- END NEMO HUB
+--================================================
